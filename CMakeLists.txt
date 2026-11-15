@@ -16,16 +16,38 @@ file(GLOB_RECURSE PROJECT_SOURCES CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp
 )
 
-add_executable(${PROJECT_NAME} ${PROJECT_SOURCES})
+# main.cpp is kept out of the library so the tests (which have their own
+# main) can link everything else.
+set(MAIN_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp)
+list(REMOVE_ITEM PROJECT_SOURCES ${MAIN_SOURCE})
 
-target_include_directories(${PROJECT_NAME} PRIVATE
+# --- Core library: all of src/ except main.cpp ------------------------------
+add_library(${PROJECT_NAME}_core STATIC ${PROJECT_SOURCES})
+
+target_include_directories(${PROJECT_NAME}_core PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/inc
 )
 
-target_compile_options(${PROJECT_NAME} PRIVATE
+# PUBLIC so the executable and the tests inherit the same flags.
+target_compile_options(${PROJECT_NAME}_core PUBLIC
   -Wall -Wextra -Wpedantic -Wshadow -Wconversion
   $<$<CONFIG:Debug>:-g -O0 -fsanitize=address,undefined -fno-omit-frame-pointer>
 )
-target_link_options(${PROJECT_NAME} PRIVATE
+target_link_options(${PROJECT_NAME}_core PUBLIC
   $<$<CONFIG:Debug>:-fsanitize=address,undefined>
 )
+
+# --- Executable --------------------------------------------------------------
+add_executable(${PROJECT_NAME} ${MAIN_SOURCE})
+target_link_libraries(${PROJECT_NAME} PRIVATE ${PROJECT_NAME}_core)
+
+# --- Tests: every .cpp in tests/ ---------------------------------------------
+include(CTest)
+if(BUILD_TESTING)
+  file(GLOB_RECURSE TEST_SOURCES CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp
+  )
+  add_executable(astral_tests ${TEST_SOURCES})
+  target_link_libraries(astral_tests PRIVATE ${PROJECT_NAME}_core)
+  add_test(NAME astral_tests COMMAND astral_tests)
+endif()
