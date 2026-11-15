@@ -1,0 +1,13 @@
+# Build output
+build/
+cmake-build-*/
+
+# clangd / tooling
+.cache/
+compile_commands.json
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+*.swp

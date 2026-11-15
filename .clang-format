@@ -1,0 +1,40 @@
+---
+Language: Cpp
+BasedOnStyle: LLVM
+
+# --- Core Indentation & Width ---
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 100
+
+# --- Pure Allman Brace Wrapping Settings ---
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterCaseLabel: true
+  AfterClass: true
+  AfterControlStatement: Always
+  AfterEnum: true
+  AfterFunction: true
+  AfterNamespace: true
+  AfterObjCDeclaration: true
+  AfterStruct: true
+  AfterUnion: true
+  BeforeCatch: true
+  BeforeElse: true
+  BeforeLambdaBody: false # Common to leave false for readable lambdas, flip to true if desired
+  BeforeWhile: true
+  IndentBraces: false
+  SplitEmptyFunction: true
+  SplitEmptyRecord: true
+  SplitEmptyNamespace: true
+
+# --- Braced List Styling (Arrays & Initializer Lists) ---
+Cpp11BracedListStyle: true
+
+# --- Additional Clean Code Styles ---
+PointerAlignment: Left  # Enforces 'int* p' over 'int *p'
+FixNamespaceComments: true
+SortIncludes: CaseSensitive
+
+...
