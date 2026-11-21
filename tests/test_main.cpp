@@ -2,10 +2,14 @@
 // and the process exits non-zero so CTest marks the run as failed.
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <string>
+#include <vector>
 
 #include "discovery.hpp"
 #include "it8915.hpp"
@@ -27,6 +31,23 @@ int failures = 0;
     while (false)
 
 bool near(double a, double b) { return std::abs(a - b) < 1e-9; }
+
+struct FakeBus
+{
+    std::vector<std::uint8_t> script;
+    std::size_t calls = 0;
+
+    astral::it8915::ByteReader reader()
+    {
+        return [this](std::uint8_t) -> std::expected<std::uint8_t, std::string> {
+            if (calls >= script.size())
+            {
+                return std::unexpected(std::string{"script exhausted"});
+            }
+            return script[calls++];
+        };
+    }
+};
 
 void test_decode_reverses_rails_and_scales()
 {
@@ -110,6 +131,20 @@ void test_is_sensor_bus()
     CHECK(!astral::is_sensor_bus("SMBus PIIX4 adapter port 0 at 0b00"));
 }
 
+void test_read_stable_u16_stable_value()
+{
+    FakeBus bus{.script = {0x2F, 0xE8, 0x2F}};
+
+    const auto value = astral::it8915::read_stable_u16(bus.reader(), 0x80);
+
+    CHECK(value);
+    if (value)
+    {
+        CHECK(*value == 0x2FE8);
+    }
+    CHECK(bus.calls == 3);
+}
+
 } // namespace
 
 int main()
@@ -118,6 +153,7 @@ int main()
     test_plausible();
     test_bus_discovery();
     test_is_sensor_bus();
+    test_read_stable_u16_stable_value();
 
     if (failures == 0)
     {

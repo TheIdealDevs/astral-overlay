@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <functional>
 #include <span>
 #include <string>
 
@@ -38,5 +39,10 @@ Readings decode(std::span<const std::uint8_t, block_size> raw);
 bool plausible(const Readings& readings);
 
 std::expected<Readings, std::string> read(const I2cDevice& device);
+
+using ByteReader = std::function<std::expected<std::uint8_t, std::string>(std::uint8_t reg)>;
+
+std::expected<std::uint16_t, std::string> read_stable_u16(const ByteReader& read_byte,
+                                                          std::uint8_t reg);
 
 } // namespace astral::it8915

@@ -50,4 +50,39 @@ std::expected<Readings, std::string> read(const I2cDevice& device)
     return decode(raw);
 }
 
+std::expected<std::uint16_t, std::string> read_stable_u16(const ByteReader& read_byte,
+                                                          std::uint8_t reg)
+{
+    constexpr int max_attempts = 3;
+    const auto low_reg = static_cast<std::uint8_t>(reg + 1);
+
+    for (int attempt = 0; attempt < max_attempts; ++attempt)
+    {
+        const auto high_before = read_byte(reg);
+        if (!high_before)
+        {
+            return std::unexpected(high_before.error());
+        }
+
+        const auto low = read_byte(low_reg);
+        if (!low)
+        {
+            return std::unexpected(low.error());
+        }
+
+        const auto high_after = read_byte(reg);
+        if (!high_after)
+        {
+            return std::unexpected(high_after.error());
+        }
+
+        if (*high_before == *high_after)
+        {
+            return be16(*high_before, *low);
+        }
+    }
+
+    return std::unexpected(std::string{"register value kept changing during read"});
+}
+
 } // namespace astral::it8915
