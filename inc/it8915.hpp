@@ -15,10 +15,10 @@
 namespace astral::it8915
 {
 
-inline constexpr std::uint8_t address = 0x2B;        // 7-bit i2c address
-inline constexpr std::uint8_t power_register = 0x80; // first byte of pin data
-inline constexpr std::size_t pin_count = 6;
-inline constexpr std::size_t block_size = pin_count * 4; // 2B volts + 2B amps per pin
+inline constexpr std::uint8_t address = 0x2B;       // 7-bit i2c address
+inline constexpr std::uint8_t powerRegister = 0x80; // first byte of pin data
+inline constexpr std::size_t pinCount = 6;
+inline constexpr std::size_t blockSize = pinCount * 4; // 2B volts + 2B amps per pin
 
 struct PinReading
 {
@@ -28,11 +28,11 @@ struct PinReading
 };
 
 // Index 0 is pin 1, index 5 is pin 6.
-using Readings = std::array<PinReading, pin_count>;
+using Readings = std::array<PinReading, pinCount>;
 
 // Pure function: raw register block -> readings. No hardware needed, so this
 // is what the unit tests exercise.
-Readings decode(std::span<const std::uint8_t, block_size> raw);
+Readings decode(std::span<const std::uint8_t, blockSize> raw);
 
 // True when every pin voltage looks like a 12V rail. Used to tell a real
 // IT8915 apart from some other device answering at the same address.
@@ -42,7 +42,7 @@ std::expected<Readings, std::string> read(const I2cDevice& device);
 
 using ByteReader = std::function<std::expected<std::uint8_t, std::string>(std::uint8_t reg)>;
 
-std::expected<std::uint16_t, std::string> read_stable_u16(const ByteReader& read_byte,
-                                                          std::uint8_t reg);
+std::expected<std::uint16_t, std::string> readStableU16(const ByteReader& readByte,
+                                                        std::uint8_t reg);
 
 } // namespace astral::it8915

@@ -18,26 +18,26 @@ namespace astral
 namespace
 {
 
-constexpr std::string_view dir_prefix = "i2c-";
-constexpr std::string_view preferred_prefix = "NVIDIA i2c adapter 1 ";
+constexpr std::string_view dirPrefix = "i2c-";
+constexpr std::string_view preferredPrefix = "NVIDIA i2c adapter 1 ";
 
 } // namespace
 
-std::vector<Bus> sensor_buses(const std::filesystem::path& sysfs_root)
+std::vector<Bus> sensorBuses(const std::filesystem::path& sysfsRoot)
 {
     std::vector<Bus> buses;
 
     std::error_code ec;
-    for (const auto& entry : std::filesystem::directory_iterator{sysfs_root, ec})
+    for (const auto& entry : std::filesystem::directory_iterator{sysfsRoot, ec})
     {
         // Directory names look like "i2c-15"; pull the number out.
         const std::string dir = entry.path().filename().string();
-        if (!dir.starts_with(dir_prefix))
+        if (!dir.starts_with(dirPrefix))
         {
             continue;
         }
         int number{};
-        const char* first = dir.data() + dir_prefix.size();
+        const char* first = dir.data() + dirPrefix.size();
         const char* last = dir.data() + dir.size();
         if (const auto [end, err] = std::from_chars(first, last, number);
             err != std::errc{} || end != last)
@@ -45,9 +45,9 @@ std::vector<Bus> sensor_buses(const std::filesystem::path& sysfs_root)
             continue;
         }
 
-        std::ifstream name_file{entry.path() / "name"};
+        std::ifstream nameFile{entry.path() / "name"};
         std::string name;
-        if (!std::getline(name_file, name) || !is_sensor_bus(name))
+        if (!std::getline(nameFile, name) || !isSensorBus(name))
         {
             continue;
         }
@@ -59,9 +59,9 @@ std::vector<Bus> sensor_buses(const std::filesystem::path& sysfs_root)
     return buses;
 }
 
-std::expected<Bus, std::string> find_it8915()
+std::expected<Bus, std::string> findIt8915()
 {
-    const auto buses = sensor_buses();
+    const auto buses = sensorBuses();
     if (buses.empty())
     {
         return std::unexpected(
@@ -69,19 +69,19 @@ std::expected<Bus, std::string> find_it8915()
                         "try: sudo modprobe i2c-dev)"});
     }
 
-    std::string last_error;
+    std::string lastError;
     for (const Bus& bus : buses)
     {
         const auto device = I2cDevice::open(bus.number, it8915::address);
         if (!device)
         {
-            last_error = device.error();
+            lastError = device.error();
             continue;
         }
         const auto readings = it8915::read(*device);
         if (!readings)
         {
-            last_error = readings.error();
+            lastError = readings.error();
             continue;
         }
         if (it8915::plausible(*readings))
@@ -92,21 +92,21 @@ std::expected<Bus, std::string> find_it8915()
 
     return std::unexpected(
         std::format("no IT8915 answered on {} NVIDIA i2c bus(es){}", buses.size(),
-                    last_error.empty() ? "" : " (last error: " + last_error + ")"));
+                    lastError.empty() ? "" : " (last error: " + lastError + ")"));
 }
 
-bool is_sensor_bus(std::string_view name) { return name.starts_with(preferred_prefix); }
+bool isSensorBus(std::string_view name) { return name.starts_with(preferredPrefix); }
 
-std::expected<Bus, std::string> sensor_bus(int number, const std::filesystem::path& sysfs_root)
+std::expected<Bus, std::string> sensorBus(int number, const std::filesystem::path& sysfsRoot)
 {
-    const std::filesystem::path path = sysfs_root / std::format("i2c-{}", number) / "name";
-    std::ifstream name_file{path};
+    const std::filesystem::path path = sysfsRoot / std::format("i2c-{}", number) / "name";
+    std::ifstream nameFile{path};
     std::string name;
-    if (!std::getline(name_file, name))
+    if (!std::getline(nameFile, name))
     {
         return std::unexpected(std::format("bus i2c-{} does not exist", number));
     }
-    if (!is_sensor_bus(name))
+    if (!isSensorBus(name))
     {
         return std::unexpected(std::format("Bus {} is not a valid sensor", name));
     }

@@ -19,14 +19,14 @@ namespace
 
 // Per-pin current thresholds in amps. 9.2 A is the limit ASUS's own tool
 // alarms at; the connector's pins are rated for 9.5 A.
-constexpr double warn_amps = 8.0;
-constexpr double crit_amps = 9.2;
+constexpr double warnAmps = 8.0;
+constexpr double critAmps = 9.2;
 
 constexpr std::string_view red = "\x1b[91m";
 constexpr std::string_view yellow = "\x1b[93m";
 constexpr std::string_view green = "\x1b[92m";
 constexpr std::string_view reset = "\x1b[0m";
-constexpr std::string_view clear_line = "\x1b[K";
+constexpr std::string_view clearLine = "\x1b[K";
 
 struct Options
 {
@@ -35,10 +35,10 @@ struct Options
     bool once{false};
 };
 
-volatile std::sig_atomic_t stop_requested = 0;
-void on_signal(int) { stop_requested = 1; }
+volatile std::sig_atomic_t stopRequested = 0;
+void onSignal(int) { stopRequested = 1; }
 
-void print_usage(std::string_view program)
+void printUsage(std::string_view program)
 {
     std::cout << std::format(
         "Usage: {} [options]\n"
@@ -49,7 +49,7 @@ void print_usage(std::string_view program)
         program);
 }
 
-std::optional<int> parse_int(std::string_view text)
+std::optional<int> parseInt(std::string_view text)
 {
     int value{};
     const auto [end, err] = std::from_chars(text.data(), text.data() + text.size(), value);
@@ -61,7 +61,7 @@ std::optional<int> parse_int(std::string_view text)
 }
 
 // Returns nullopt (after printing why) when the arguments are unusable.
-std::optional<Options> parse_args(int argc, char** argv)
+std::optional<Options> parseArgs(int argc, char** argv)
 {
     Options options;
     for (int i = 1; i < argc; ++i)
@@ -71,7 +71,7 @@ std::optional<Options> parse_args(int argc, char** argv)
 
         if (arg == "-h" || arg == "--help")
         {
-            print_usage(argv[0]);
+            printUsage(argv[0]);
             std::exit(EXIT_SUCCESS);
         }
         else if (arg == "-1" || arg == "--once")
@@ -80,7 +80,7 @@ std::optional<Options> parse_args(int argc, char** argv)
         }
         else if ((arg == "-b" || arg == "--bus") && has_value)
         {
-            const auto bus = parse_int(argv[++i]);
+            const auto bus = parseInt(argv[++i]);
             if (!bus || *bus < 0)
             {
                 std::cerr << "invalid bus number\n";
@@ -90,7 +90,7 @@ std::optional<Options> parse_args(int argc, char** argv)
         }
         else if ((arg == "-i" || arg == "--interval") && has_value)
         {
-            const auto ms = parse_int(argv[++i]);
+            const auto ms = parseInt(argv[++i]);
             if (!ms || *ms < 50)
             {
                 std::cerr << "interval must be at least 50 ms\n";
@@ -101,50 +101,49 @@ std::optional<Options> parse_args(int argc, char** argv)
         else
         {
             std::cerr << std::format("unknown or incomplete option: {}\n", arg);
-            print_usage(argv[0]);
+            printUsage(argv[0]);
             return std::nullopt;
         }
     }
     return options;
 }
 
-std::string_view color_for(double amps)
+std::string_view colorFor(double amps)
 {
-    if (amps >= crit_amps)
+    if (amps >= critAmps)
         return red;
-    if (amps >= warn_amps)
+    if (amps >= warnAmps)
         return yellow;
     return green;
 }
 
 // Number of lines render() prints; used to move the cursor back up.
-constexpr int rendered_lines = static_cast<int>(astral::it8915::pin_count) + 3;
+constexpr int renderedLines = static_cast<int>(astral::it8915::pinCount) + 3;
 
 void render(const astral::it8915::Readings& readings)
 {
-    double total_watts = 0.0;
-    double total_amps = 0.0;
-    double min_amps = readings.front().amps;
-    double max_amps = readings.front().amps;
+    double totalWatts = 0.0;
+    double totalAmps = 0.0;
+    double minAmps = readings.front().amps;
+    double maxAmps = readings.front().amps;
 
     for (std::size_t i = 0; i < readings.size(); ++i)
     {
         const auto& pin = readings[i];
-        total_watts += pin.watts();
-        total_amps += pin.amps;
-        min_amps = std::min(min_amps, pin.amps);
-        max_amps = std::max(max_amps, pin.amps);
+        totalWatts += pin.watts();
+        totalAmps += pin.amps;
+        minAmps = std::min(minAmps, pin.amps);
+        maxAmps = std::max(maxAmps, pin.amps);
 
         std::cout << std::format("  Pin {}: {:7.3f} V  {}{:6.2f} A{}  {:7.2f} W{}\n", i + 1,
-                                 pin.volts, color_for(pin.amps), pin.amps, reset, pin.watts(),
-                                 clear_line);
+                                 pin.volts, colorFor(pin.amps), pin.amps, reset, pin.watts(),
+                                 clearLine);
     }
 
-    std::cout << clear_line << '\n'
-              << std::format("  Total:  {:6.2f} A  {:7.2f} W{}\n", total_amps, total_watts,
-                             clear_line)
+    std::cout << clearLine << '\n'
+              << std::format("  Total:  {:6.2f} A  {:7.2f} W{}\n", totalAmps, totalWatts, clearLine)
               << std::format("  Spread: {:6.2f} A between highest and lowest pin{}\n",
-                             max_amps - min_amps, clear_line);
+                             maxAmps - minAmps, clearLine);
     std::cout.flush();
 }
 
@@ -152,48 +151,48 @@ void render(const astral::it8915::Readings& readings)
 
 int main(int argc, char** argv)
 {
-    const auto options = parse_args(argc, argv);
+    const auto options = parseArgs(argc, argv);
     if (!options)
     {
         return EXIT_FAILURE;
     }
 
-    int bus_number{};
+    int busNumber{};
     if (options->bus)
     {
         // Check
-        const auto bus = astral::sensor_bus(*options->bus);
+        const auto bus = astral::sensorBus(*options->bus);
         if (!bus)
         {
             std::cerr << "error: " << bus.error() << '\n';
             return EXIT_FAILURE;
         }
-        bus_number = *options->bus;
+        busNumber = bus->number;
     }
     else
     {
-        const auto bus = astral::find_it8915();
+        const auto bus = astral::findIt8915();
         if (!bus)
         {
             std::cerr << "error: " << bus.error() << '\n';
             return EXIT_FAILURE;
         }
-        bus_number = bus->number;
+        busNumber = bus->number;
         std::cout << std::format("Found IT8915 on i2c-{} ({})\n\n", bus->number, bus->name);
     }
 
-    const auto device = astral::I2cDevice::open(bus_number, astral::it8915::address);
+    const auto device = astral::I2cDevice::open(busNumber, astral::it8915::address);
     if (!device)
     {
         std::cerr << "error: " << device.error() << '\n';
         return EXIT_FAILURE;
     }
 
-    std::signal(SIGINT, on_signal);
-    std::signal(SIGTERM, on_signal);
+    std::signal(SIGINT, onSignal);
+    std::signal(SIGTERM, onSignal);
 
     bool first = true;
-    while (!stop_requested)
+    while (!stopRequested)
     {
         const auto readings = astral::it8915::read(*device);
         if (!readings)
@@ -204,7 +203,7 @@ int main(int argc, char** argv)
 
         if (!first)
         {
-            std::cout << std::format("\x1b[{}A", rendered_lines); // cursor up, redraw in place
+            std::cout << std::format("\x1b[{}A", renderedLines); // cursor up, redraw in place
         }
         first = false;
         render(*readings);

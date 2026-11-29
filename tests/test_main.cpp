@@ -1,18 +1,21 @@
 // Minimal test runner with no framework: each CHECK that fails is reported
 // and the process exits non-zero so CTest marks the run as failed.
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <iostream>
 #include <string>
 #include <vector>
 
 #include "discovery.hpp"
 #include "it8915.hpp"
+#include "monitor.hpp"
 
 namespace
 {
@@ -27,8 +30,7 @@ int failures = 0;
             std::cerr << __FILE__ << ':' << __LINE__ << ": " #condition "\n";                      \
             ++failures;                                                                            \
         }                                                                                          \
-    }                                                                                              \
-    while (false)
+    } while (false)
 
 bool near(double a, double b) { return std::abs(a - b) < 1e-9; }
 
@@ -39,7 +41,8 @@ struct FakeBus
 
     astral::it8915::ByteReader reader()
     {
-        return [this](std::uint8_t) -> std::expected<std::uint8_t, std::string> {
+        return [this](std::uint8_t) -> std::expected<std::uint8_t, std::string>
+        {
             if (calls >= script.size())
             {
                 return std::unexpected(std::string{"script exhausted"});
@@ -49,10 +52,10 @@ struct FakeBus
     }
 };
 
-void test_decode_reverses_rails_and_scales()
+void testDecodeReversesRailsAndScales()
 {
     using namespace astral::it8915;
-    std::array<std::uint8_t, block_size> raw{};
+    std::array<std::uint8_t, blockSize> raw{};
 
     // Rail 0 (first 4 bytes) is pin 6: 12.264 V = 0x2FE8, 1.240 A = 0x04D8
     raw[0] = 0x2F;
@@ -73,7 +76,7 @@ void test_decode_reverses_rails_and_scales()
     CHECK(near(readings[0].watts(), 12.256 * 1.160));
 }
 
-void test_plausible()
+void testPlausible()
 {
     using namespace astral::it8915;
     Readings readings{};
@@ -87,55 +90,56 @@ void test_plausible()
     CHECK(!plausible(readings));
 }
 
-void test_bus_discovery()
+void testBusDiscovery()
 {
     namespace fs = std::filesystem;
     const fs::path root = fs::temp_directory_path() / "astral_test_sysfs";
     fs::remove_all(root);
 
-    const auto add_bus = [&](const char* dir, const char* name) {
+    const auto addBus = [&](const char* dir, const char* name)
+    {
         fs::create_directories(root / dir);
         std::ofstream{root / dir / "name"} << name << '\n';
     };
-    add_bus("i2c-0", "SMBus PIIX4 adapter port 0 at 0b00");
-    add_bus("i2c-14", "NVIDIA i2c adapter 0 at 1:00.0");
-    add_bus("i2c-15", "NVIDIA i2c adapter 1 at 1:00.0");
-    add_bus("i2c-3", "NVIDIA i2c adapter 5 at 1:00.0");
-    add_bus("0-0050", "not a bus");                       // device entries live here too
-    add_bus("i2c-20", "NVIDIA i2c adapter 10 at 1:00.0"); // Trap
+    addBus("i2c-0", "SMBus PIIX4 adapter port 0 at 0b00");
+    addBus("i2c-14", "NVIDIA i2c adapter 0 at 1:00.0");
+    addBus("i2c-15", "NVIDIA i2c adapter 1 at 1:00.0");
+    addBus("i2c-3", "NVIDIA i2c adapter 5 at 1:00.0");
+    addBus("0-0050", "not a bus");                       // device entries live here too
+    addBus("i2c-20", "NVIDIA i2c adapter 10 at 1:00.0"); // Trap
 
-    const auto buses = astral::sensor_buses(root);
+    const auto buses = astral::sensorBuses(root);
     CHECK(buses.size() == 1);
     if (buses.size() == 1)
     {
         CHECK(buses[0].number == 15);
     }
 
-    CHECK(astral::sensor_buses(root / "does-not-exist").empty());
-    const auto found = astral::sensor_bus(15, root);
+    CHECK(astral::sensorBuses(root / "does-not-exist").empty());
+    const auto found = astral::sensorBus(15, root);
     CHECK(found);
     if (found)
     {
         CHECK(found->number == 15);
     }
-    CHECK(!astral::sensor_bus(14, root));
-    CHECK(!astral::sensor_bus(0, root));
-    CHECK(!astral::sensor_bus(99, root));
+    CHECK(!astral::sensorBus(14, root));
+    CHECK(!astral::sensorBus(0, root));
+    CHECK(!astral::sensorBus(99, root));
     fs::remove_all(root);
 }
 
-void test_is_sensor_bus()
+void testIsSensorBus()
 {
-    CHECK(astral::is_sensor_bus("NVIDIA i2c adapter 1 at 1:00.0"));
-    CHECK(!astral::is_sensor_bus("NVIDIA i2c adapter 10 at 1:00.0"));
-    CHECK(!astral::is_sensor_bus("SMBus PIIX4 adapter port 0 at 0b00"));
+    CHECK(astral::isSensorBus("NVIDIA i2c adapter 1 at 1:00.0"));
+    CHECK(!astral::isSensorBus("NVIDIA i2c adapter 10 at 1:00.0"));
+    CHECK(!astral::isSensorBus("SMBus PIIX4 adapter port 0 at 0b00"));
 }
 
-void test_read_stable_u16_stable_value()
+void testReadStableU16StableValue()
 {
     FakeBus bus{.script = {0x2F, 0xE8, 0x2F}};
 
-    const auto value = astral::it8915::read_stable_u16(bus.reader(), 0x80);
+    const auto value = astral::it8915::readStableU16(bus.reader(), 0x80);
 
     CHECK(value);
     if (value)
@@ -145,15 +149,141 @@ void test_read_stable_u16_stable_value()
     CHECK(bus.calls == 3);
 }
 
+astral::it8915::Readings pinAmps(std::initializer_list<double> amps)
+{
+    astral::it8915::Readings readings{};
+    std::size_t i = 0;
+    for (const double amp : amps)
+    {
+        readings[i++] = astral::it8915::PinReading{.volts = 12.2, .amps = amp};
+    }
+    return readings;
+}
+
+void testMonitorDebounceAndRecover()
+{
+    using namespace astral::monitor;
+
+    std::vector<Alert> alerts;
+    Config config;
+    config.cooldown = std::chrono::seconds{0};
+    Monitor monitor{config, [&](const Alert& alert) { alerts.push_back(alert); }};
+
+    for (int i = 0; i < 2; ++i)
+    {
+        monitor.observe(pinAmps({1.0, 1.0, 1.0, 1.0, 1.0, 9.5}));
+    }
+    CHECK(alerts.empty()); // below the consecutive-sample count, no alert yet
+
+    monitor.observe(pinAmps({1.0, 1.0, 1.0, 1.0, 1.0, 9.5}));
+    CHECK(alerts.size() == 1);
+    if (alerts.size() == 1)
+    {
+        CHECK(alerts[0].level == Level::critical);
+    }
+
+    for (int i = 0; i < 2; ++i)
+    {
+        monitor.observe(pinAmps({1.0, 1.0, 1.0, 1.0, 1.0, 1.0}));
+    }
+    CHECK(alerts.size() == 1);
+
+    monitor.observe(pinAmps({1.0, 1.0, 1.0, 1.0, 1.0, 1.0}));
+    CHECK(alerts.size() == 2);
+    if (alerts.size() == 2)
+    {
+        CHECK(alerts[1].level == Level::ok);
+    }
+}
+
+void testMonitorImbalance()
+{
+    using namespace astral::monitor;
+
+    std::vector<Alert> alerts;
+    Config config;
+    config.cooldown = std::chrono::seconds{0};
+    Monitor monitor{config, [&](const Alert& alert) { alerts.push_back(alert); }};
+
+    for (int i = 0; i < 3; ++i)
+    {
+        monitor.observe(pinAmps({4.5, 1.0, 1.0, 1.0, 1.0, 1.0})); // 3.5 A spread, no pin over
+    }
+    CHECK(alerts.size() == 1);
+    if (alerts.size() == 1)
+    {
+        CHECK(alerts[0].level == Level::warning);
+    }
+}
+
+void testMonitorEscalationBypassesCooldown()
+{
+    using namespace astral::monitor;
+
+    std::vector<Alert> alerts;
+    Config config;
+    config.cooldown = std::chrono::hours{1};
+    Monitor monitor{config, [&](const Alert& alert) { alerts.push_back(alert); }};
+
+    for (int i = 0; i < 3; ++i)
+    {
+        monitor.observe(pinAmps({8.5, 1.0, 1.0, 1.0, 1.0, 1.0}));
+    }
+    CHECK(alerts.size() == 1);
+
+    for (int i = 0; i < 3; ++i)
+    {
+        monitor.observe(pinAmps({9.5, 1.0, 1.0, 1.0, 1.0, 1.0}));
+    }
+    CHECK(alerts.size() == 2);
+    if (alerts.size() == 2)
+    {
+        CHECK(alerts[1].level == Level::critical);
+    }
+}
+
+void testMonitorCooldownSuppressesFlapping()
+{
+    using namespace astral::monitor;
+
+    std::vector<Alert> alerts;
+    Config config;
+    config.cooldown = std::chrono::hours{1};
+    Monitor monitor{config, [&](const Alert& alert) { alerts.push_back(alert); }};
+
+    for (int i = 0; i < 3; ++i)
+    {
+        monitor.observe(pinAmps({8.5, 1.0, 1.0, 1.0, 1.0, 1.0}));
+    }
+    for (int i = 0; i < 3; ++i)
+    {
+        monitor.observe(pinAmps({1.0, 1.0, 1.0, 1.0, 1.0, 1.0})); // recovery goes through
+    }
+    for (int i = 0; i < 3; ++i)
+    {
+        monitor.observe(pinAmps({8.5, 1.0, 1.0, 1.0, 1.0, 1.0})); // relapse stays silenced
+    }
+    CHECK(alerts.size() == 2);
+    if (alerts.size() == 2)
+    {
+        CHECK(alerts[0].level == Level::warning);
+        CHECK(alerts[1].level == Level::ok);
+    }
+}
+
 } // namespace
 
 int main()
 {
-    test_decode_reverses_rails_and_scales();
-    test_plausible();
-    test_bus_discovery();
-    test_is_sensor_bus();
-    test_read_stable_u16_stable_value();
+    testDecodeReversesRailsAndScales();
+    testPlausible();
+    testBusDiscovery();
+    testIsSensorBus();
+    testReadStableU16StableValue();
+    testMonitorDebounceAndRecover();
+    testMonitorImbalance();
+    testMonitorEscalationBypassesCooldown();
+    testMonitorCooldownSuppressesFlapping();
 
     if (failures == 0)
     {

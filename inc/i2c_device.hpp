@@ -12,7 +12,7 @@ namespace astral
 // Owns the file descriptor: move-only, closed in the destructor.
 class I2cDevice
 {
-  public:
+public:
     // `address` is the plain 7-bit address. (The Windows NVAPI code uses
     // 0x2B << 1 because NVAPI wants the 8-bit form; the kernel does not.)
     static std::expected<I2cDevice, std::string> open(int bus, std::uint8_t address);
@@ -24,18 +24,18 @@ class I2cDevice
     ~I2cDevice();
 
     // SMBus "read byte data": one register, one byte.
-    std::expected<std::uint8_t, std::string> read_byte(std::uint8_t reg) const;
+    std::expected<std::uint8_t, std::string> readByte(std::uint8_t reg) const;
 
-    // Fills `out` from consecutive registers starting at `start_reg`,
+    // Fills `out` from consecutive registers starting at `startReg`,
     // one SMBus byte read per register.
-    std::expected<void, std::string> read_bytes(std::uint8_t start_reg,
-                                                std::span<std::uint8_t> out) const;
+    std::expected<void, std::string> readBytes(std::uint8_t startReg,
+                                               std::span<std::uint8_t> out) const;
 
-  private:
-    explicit I2cDevice(int fd) noexcept : fd_{fd} {}
+private:
+    explicit I2cDevice(int fd) noexcept : m_fd{fd} {}
     void close() noexcept;
 
-    int fd_{-1};
+    int m_fd{-1};
 };
 
 } // namespace astral

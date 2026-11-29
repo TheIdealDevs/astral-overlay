@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Astral Overlay
+GenericName=GPU power monitor
+Comment=Monitor 12V-2x6 pin currents on ASUS ROG Astral GPUs
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/astral-overlay
+Terminal=false
+Categories=System;Monitor;
+Keywords=GPU;power;monitor;current;

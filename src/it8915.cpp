@@ -15,18 +15,18 @@ constexpr std::uint16_t be16(std::uint8_t high, std::uint8_t low)
 
 } // namespace
 
-Readings decode(std::span<const std::uint8_t, block_size> raw)
+Readings decode(std::span<const std::uint8_t, blockSize> raw)
 {
     Readings readings{};
 
     // The chip stores 4 bytes per rail: big-endian millivolts, then big-endian
     // milliamps. Rails come out in reverse: rail 0 is pin 6, rail 5 is pin 1.
-    for (std::size_t rail = 0; rail < pin_count; ++rail)
+    for (std::size_t rail = 0; rail < pinCount; ++rail)
     {
         const std::size_t offset = rail * 4;
-        const std::size_t pin_index = pin_count - 1 - rail;
+        const std::size_t pinIndex = pinCount - 1 - rail;
 
-        readings[pin_index] = PinReading{
+        readings[pinIndex] = PinReading{
             .volts = be16(raw[offset], raw[offset + 1]) / 1000.0,
             .amps = be16(raw[offset + 2], raw[offset + 3]) / 1000.0,
         };
@@ -36,49 +36,49 @@ Readings decode(std::span<const std::uint8_t, block_size> raw)
 
 bool plausible(const Readings& readings)
 {
-    return std::ranges::all_of(
-        readings, [](const PinReading& pin) { return pin.volts >= 10.0 && pin.volts <= 14.0; });
+    return std::ranges::all_of(readings, [](const PinReading& pin)
+                               { return pin.volts >= 10.0 && pin.volts <= 14.0; });
 }
 
 std::expected<Readings, std::string> read(const I2cDevice& device)
 {
-    std::array<std::uint8_t, block_size> raw{};
-    if (const auto result = device.read_bytes(power_register, raw); !result)
+    std::array<std::uint8_t, blockSize> raw{};
+    if (const auto result = device.readBytes(powerRegister, raw); !result)
     {
         return std::unexpected(result.error());
     }
     return decode(raw);
 }
 
-std::expected<std::uint16_t, std::string> read_stable_u16(const ByteReader& read_byte,
-                                                          std::uint8_t reg)
+std::expected<std::uint16_t, std::string> readStableU16(const ByteReader& readByte,
+                                                        std::uint8_t reg)
 {
-    constexpr int max_attempts = 3;
-    const auto low_reg = static_cast<std::uint8_t>(reg + 1);
+    constexpr int maxAttempts = 3;
+    const auto lowReg = static_cast<std::uint8_t>(reg + 1);
 
-    for (int attempt = 0; attempt < max_attempts; ++attempt)
+    for (int attempt = 0; attempt < maxAttempts; ++attempt)
     {
-        const auto high_before = read_byte(reg);
-        if (!high_before)
+        const auto highBefore = readByte(reg);
+        if (!highBefore)
         {
-            return std::unexpected(high_before.error());
+            return std::unexpected(highBefore.error());
         }
 
-        const auto low = read_byte(low_reg);
+        const auto low = readByte(lowReg);
         if (!low)
         {
             return std::unexpected(low.error());
         }
 
-        const auto high_after = read_byte(reg);
-        if (!high_after)
+        const auto highAfter = readByte(reg);
+        if (!highAfter)
         {
-            return std::unexpected(high_after.error());
+            return std::unexpected(highAfter.error());
         }
 
-        if (*high_before == *high_after)
+        if (*highBefore == *highAfter)
         {
-            return be16(*high_before, *low);
+            return be16(*highBefore, *low);
         }
     }
 

@@ -1,0 +1,10 @@
+[Unit]
+Description=Astral Overlay connector current monitor
+
+[Service]
+ExecStart=%h/.local/bin/astral-overlay-monitor
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
