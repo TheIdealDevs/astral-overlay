@@ -52,8 +52,9 @@ if(ASTRAL_BUILD_GUI)
     src/frontend/linux_qt/main.cpp
     src/frontend/linux_qt/main_window.cpp
     src/frontend/linux_qt/main_window.hpp
+    src/frontend/linux_qt/resources.qrc
   )
-  set_target_properties(${PROJECT_NAME} PROPERTIES AUTOMOC ON)
+  set_target_properties(${PROJECT_NAME} PROPERTIES AUTOMOC ON AUTORCC ON)
   target_link_libraries(${PROJECT_NAME} PRIVATE ${PROJECT_NAME}_core Qt6::Widgets)
 endif()
 
@@ -90,6 +91,8 @@ if(ASTRAL_BUILD_GUI)
   install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
   install(FILES ${CMAKE_CURRENT_BINARY_DIR}/astral-overlay.desktop
     DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+  install(FILES data/astral-overlay.png
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/400x400/apps)
 endif()
 
 if(ASTRAL_BUILD_MONITOR)

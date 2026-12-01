@@ -40,6 +40,19 @@ const char* summaryFor(Level level)
     return "Astral Overlay: back to normal";
 }
 
+const char* soundNameFor(Level level)
+{
+    switch (level)
+    {
+    case Level::critical:
+    case Level::warning:
+        return "dialog-warning";
+    case Level::ok:
+        break;
+    }
+    return nullptr;
+}
+
 } // namespace
 
 Notifier::Notifier()
@@ -113,6 +126,57 @@ bool Notifier::send(const Alert& alert) const
     {
         r = sd_bus_message_close_container(msg);
     }
+    if (r >= 0)
+    {
+        r = sd_bus_message_open_container(msg, 'e', "sv");
+    }
+    if (r >= 0)
+    {
+        r = sd_bus_message_append(msg, "s", "desktop-entry");
+    }
+    if (r >= 0)
+    {
+        r = sd_bus_message_open_container(msg, 'v', "s");
+    }
+    if (r >= 0)
+    {
+        r = sd_bus_message_append(msg, "s", "astral-overlay");
+    }
+    if (r >= 0)
+    {
+        r = sd_bus_message_close_container(msg);
+    }
+    if (r >= 0)
+    {
+        r = sd_bus_message_close_container(msg);
+    }
+
+    const char* soundName = soundNameFor(alert.level);
+    if (soundName && r >= 0)
+    {
+        r = sd_bus_message_open_container(msg, 'e', "sv");
+    }
+    if (soundName && r >= 0)
+    {
+        r = sd_bus_message_append(msg, "s", "sound-name");
+    }
+    if (soundName && r >= 0)
+    {
+        r = sd_bus_message_open_container(msg, 'v', "s");
+    }
+    if (soundName && r >= 0)
+    {
+        r = sd_bus_message_append(msg, "s", soundName);
+    }
+    if (soundName && r >= 0)
+    {
+        r = sd_bus_message_close_container(msg);
+    }
+    if (soundName && r >= 0)
+    {
+        r = sd_bus_message_close_container(msg);
+    }
+
     if (r >= 0)
     {
         r = sd_bus_message_close_container(msg);

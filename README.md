@@ -1,5 +1,7 @@
 # astral-overlay
 
+![Astral Overlay pin table](assets/astral_overlay.png)
+
 ## Build
 
 ```sh
@@ -72,6 +74,8 @@ copy the rule to `/etc/udev/rules.d` and
 | `inc/`     | Header files (`.hpp`)                                          |
 | `src/`     | Source files (`.cpp`), frontends in `src/frontend/<platform>/` |
 | `data/`    | Desktop entries and other app data                             |
+| `assets/`  | Screenshots and images                                         |
+| `tests/`   | Unit tests                                                     |
 | `systemd/` | systemd user units                                             |
 | `udev/`    | udev rules                                                     |
 | root       | `CMakeLists.txt`, `.clang-format`, etc.                        |
