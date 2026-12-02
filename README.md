@@ -1,6 +1,10 @@
 # astral-overlay
 
+<div align="center">
+
 ![Astral Overlay pin table](assets/astral_overlay.png)
+
+</div>
 
 ## Build
 
